@@ -95,6 +95,12 @@ def _parse_reflection(raw: str) -> tuple[Reflection, Decision, str]:
             "ask",
             "I need to think about that more carefully before I answer.",
         )
+    if not isinstance(data, dict):
+        return (
+            Reflection(impulse_risk="Reflection JSON was not an object."),
+            "ask",
+            "I need to think about that more carefully before I answer.",
+        )
 
     def text(key: str) -> str:
         value = data.get(key, "")

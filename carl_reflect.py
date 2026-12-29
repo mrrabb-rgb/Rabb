@@ -135,6 +135,20 @@ def _parse_reflection(raw: str) -> tuple[Reflection, Decision, str]:
     return reflection, decision, chosen  # type: ignore[return-value]
 
 
+def repetition_loop(text: str) -> bool:
+    """Deterministic guard: same sentence three or more times is a loop.
+
+    Copilot bench invariant, Dec 28, 2026: never emit repetition loops
+    or unsupported additions; if validation fails repeatedly, return a
+    clarification or silence rather than speaking.
+    """
+    sentences = [s.strip().lower() for s in text.replace("\n", " ").split(".")]
+    sentences = [s for s in sentences if len(s.split()) >= 4]
+    if not sentences:
+        return False
+    return max(sentences.count(s) for s in set(sentences)) >= 3
+
+
 def carl_turn(prompt: str, model: Model) -> CarlTurn:
     """Run impulse -> separation -> contemplation -> chosen response."""
     started = time.time()
@@ -146,6 +160,12 @@ def carl_turn(prompt: str, model: Model) -> CarlTurn:
         REFLECTION_PROMPT.format(prompt=prompt, impulse=impulse)
     )
     reflection, decision, chosen = _parse_reflection(raw_reflection)
+    if repetition_loop(impulse) or repetition_loop(chosen):
+        reflection.impulse_risk = (
+            reflection.impulse_risk + " Repetition loop detected."
+        ).strip()
+        decision = "silence"
+        chosen = ""
     finished = time.time()
     return CarlTurn(
         prompt=prompt,

@@ -8,7 +8,7 @@ _here = Path(__file__).resolve().parent
 sys.path.insert(0, str(_here.parent / "src"))
 sys.path.insert(0, str(_here))
 
-from carl_reflect import append_receipt, carl_turn
+from carl_reflect import append_receipt, carl_turn, repetition_loop
 
 
 class CarlReflectTests(unittest.TestCase):
@@ -54,6 +54,20 @@ class CarlReflectTests(unittest.TestCase):
                 turn = carl_turn("What is unknown?", lambda prompt: next(answers))
                 self.assertEqual(turn.decision, "ask")
                 self.assertNotEqual(turn.chosen_response, turn.impulse)
+
+    def test_repetition_loop_fails_toward_silence(self):
+        loop = "Mary doesn't forget when she's excited. " * 5
+        self.assertTrue(repetition_loop(loop))
+        self.assertFalse(repetition_loop("Anna forgets. Mary packs lunch."))
+        answers = iter(
+            [
+                loop,
+                json.dumps({"decision": "speak", "chosen_response": loop}),
+            ]
+        )
+        turn = carl_turn("Shorten this.", lambda prompt: next(answers))
+        self.assertEqual(turn.decision, "silence")
+        self.assertEqual(turn.chosen_response, "")
 
     def test_receipt_is_appended(self):
         answers = iter(
